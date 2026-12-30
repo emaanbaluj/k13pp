@@ -1,7 +1,8 @@
 #pragma once
 
-#include <systemd/sd-bus.h>
+#include <sdbus-c++/sdbus-c++.h>
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -12,7 +13,7 @@ namespace k13 {
     class BluetoothAdapter {
 
     private:
-        sd_bus* bus_{nullptr};
+        std::unique_ptr<sdbus::IConnection> bus_;
 
         std::vector<Device> devices_;
 
