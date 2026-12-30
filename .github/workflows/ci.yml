@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04-arm    # 64-bit ARM, like the Pi
+    container: debian:trixie     # what Raspberry Pi OS is based on
+    timeout-minutes: 10
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install tools
+        run: |
+          apt-get update
+          apt-get install -y g++ pkg-config libsdbus-c++-dev
+
+      # Without this, run.sh would skip the Bluetooth test and still pass
+      - name: Check sdbus-c++ is version 2
+        run: pkg-config --exists --print-errors 'sdbus-c++ >= 2'
+
+      - name: Run the tests
+        run: sh tests/run.sh
