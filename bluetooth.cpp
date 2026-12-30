@@ -7,6 +7,7 @@
 #include <map>
 #include <string>
 #include <utility>
+#include <algorithm>
 
 namespace {
 
@@ -169,4 +170,34 @@ bool k13::BluetoothAdapter::refresh_devices()
     devices_ = std::move(found);
 
     return true;
+}
+
+bool k13::BluetoothAdapter::connect_device(const std::string& address){
+
+    if (!bus_) {
+        return false;
+    }
+
+    try {
+
+        // AA:BB:CC:DD:EE:FF -> /org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF
+        std::string path = std::string(bluez::ADAPTER_PATH) + "/dev_" + address;
+        std::replace(path.begin(), path.end(), ':', '_');
+
+        auto device = sdbus::createProxy(
+            *bus_,
+            sdbus::ServiceName{bluez::SERVICE},
+            sdbus::ObjectPath{path}                  // <- the address is in here
+        );
+
+        device->callMethod(bluez::device::CONNECT)
+            .onInterface(bluez::device::INTERFACE)
+            .withTimeout(std::chrono::seconds(30));
+
+    } catch (const sdbus::Error&) {
+        return false;
+    }
+
+    return true;
+
 }
