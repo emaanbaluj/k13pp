@@ -1,45 +1,43 @@
-#include "audio.hpp"
-#include "event_bus.hpp"
+
+#include "audio/audio.hpp"
+#include "bluetooth/bluetooth.hpp"
+#include "bluetooth/bluez.hpp"
+#include "bluetooth/device.hpp"
+#include "bluetooth/utils.hpp"
+#include "event_bus.hpp"             // directly in include, so no folder
+
+#include <chrono>
 #include <iostream>
-#include <optional>
-
-std::optional<k13::Event> key_to_event(char key) {
-    switch (key) {
-        case '=':   // same key as +, without shift
-        case '+': return k13::Event::VolumeUp;
-        case '-': return k13::Event::VolumeDown;
-        case 'm': return k13::Event::Mute;
-        default:  return std::nullopt;
-    }
-}
-
-
-
+#include <thread>
 
 int main() {
-    k13::AudioManager audio;
-    k13::EventBus bus;
+    k13::BluetoothAdapter adapter;
 
-    char key;
-    while (std::cin >> key) {
-        if (auto event = key_to_event(key)) {
-            bus.append(*event);
-        }
-
-        while (auto event = bus.remove()) {
-            switch (*event) {
-                case k13::Event::VolumeUp:
-                    audio.increase_volume();
-                    break;
-                case k13::Event::VolumeDown:
-                    audio.decrease_volume();
-                    break;
-                case k13::Event::Mute:
-                    audio.mute();
-                    break;
-            }
-        }
-
-        std::cout << "volume: " << audio.get_volume() << (audio.is_muted() ? " (muted)" : "") << "\n";
+    if (!adapter.start_discovery()) {
+        std::cout << "Could not start scanning\n";
+        return 1;
     }
+
+    std::cout << "Scanning...\n";
+    std::this_thread::sleep_for(std::chrono::seconds(10));
+
+    adapter.refresh_devices();
+    adapter.stop_discovery();
+
+    const auto& devices = adapter.get_devices();
+
+    for (std::size_t i = 0; i < devices.size(); i++) {
+        std::cout << i << ": " << devices[i].name << " " << devices[i].address << "\n";
+    }
+
+    std::cout << "Connect to which number? ";
+    std::size_t choice;
+
+    if (!(std::cin >> choice) || choice >= devices.size()) {
+        std::cout << "Not a valid choice\n";
+        return 1;
+    }
+
+    bool connected = adapter.connect_device(devices[choice].address);
+    std::cout << (connected ? "Connected\n" : "Could not connect\n");
 }
